@@ -4,25 +4,20 @@ from PIL import Image, ImageTk
 import tkinter as tk
 import winsound
 import threading
+import time
 
 
 class MainApp(tk.Frame):
     def __init__(self, master=None):
         super().__init__(master)
-
         self.master = master
         self.place_holders = []
         self.cards = []
-
         self.is_playvideo = False
         self.is_delete = False
-        self.delay = 15
         self.cid = 0
         self.cap = None
-
-        # 设置透明度
-        self.alpha = 1.0
-
+        self.alpha = 1.0  # 初始透明度
         self.config(bg='black')
         self.pack()
         self.create_widgets()
@@ -32,7 +27,7 @@ class MainApp(tk.Frame):
         self.video_canvas = tk.Canvas(self, width=1600, height=1000, bg="black")
         self.video_canvas.place(x=0, y=0)
 
-        # 获取图片
+        # 加载卡片图片
         self.images = []
         for i in range(12):
             pit_image = Image.open(f'cards/{i}.jpeg')
@@ -40,8 +35,7 @@ class MainApp(tk.Frame):
             card = tk.Label(self, image=self.images[i], bg='black', name=str(i))
             self.cards.append(card)
 
-        # 设定标签位置
-        # TODO 修改所有组件为place布局！
+        # 卡片布局
         row, column = 0, 0
         for card in self.cards:
             if column == 6:
@@ -50,12 +44,11 @@ class MainApp(tk.Frame):
             card.grid(row=row, column=column, padx=25, pady=50)
             column += 1
 
-        # 事件绑定
+        # 绑定点击事件
         self.cards[0].bind_class('Label', "<1>", self.move)
 
     def move(self, event):
         if not self.is_delete:
-            self.d_t = 0
             self.is_delete = True
             self.is_playvideo = True
             widget = event.widget
@@ -64,85 +57,110 @@ class MainApp(tk.Frame):
             mx = 800 - width // 2
             my = 500 - height // 2
 
-            # 获取并保存原始grid位置
+            # 保存原始位置并创建占位符
             info = widget.grid_info()
-
-            # 创建透明占位符
             place_holder = tk.Frame(self, width=width, height=height, bg='black')
-            place_holder.grid(row=info['row'], column=info['column'],
-                              padx=25, pady=50)
+            place_holder.grid(row=info['row'], column=info['column'], padx=25, pady=50)
             self.place_holders.append(place_holder)
             place_holder.grid_forget()
 
-            # 使用place移动原组件
+            # 移动卡片到中心
             widget.place(x=mx, y=my)
             widget.lift()
 
-            # 视频播放
+            # 加载视频
             vid = widget.winfo_name()
             self.cap = cv2.VideoCapture(f'videos/{vid}.mp4')
-            # 计算时间
+
+            # 计算视频总时长（秒）
             total_frames = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT))
-            fps = self.cap.get(cv2.CAP_PROP_FPS)  # 获取帧率
-            duration = total_frames / fps  # 计算时长
-            self.d_t = 0.5 / duration
+            fps = self.cap.get(cv2.CAP_PROP_FPS)  # 30 FPS
+            video_duration = total_frames / fps  # 视频总时长
+
+            # 计算透明度变化步长（从1.0降到0.5，匹配视频时长）
+            self.alpha = 1.0
+            steps = int(video_duration * 10)  # 每100ms执行一次
+            self.alpha_step = 0.5 / steps  # 每次减少的透明度
+
+            # 记录开始时间
+            self.video_start_time = time.time()
+            self.expected_frame_time = 0  # 期望的帧时间
+            # 开始播放视频和音频
             self.video_update()
-            # 音频播放
             self.play_audio(vid)
 
-            # 删除处理
-            self.alpha = 1.00
+            # 开始透明度变化
             self.destroy_card(event)
-        else:
-            print('wait')
 
     def destroy_card(self, event):
         if self.alpha >= 0.50:
-            self.is_playvideo = True
-            # 获取图片透明版
+            # 获取当前视频播放进度
+            current_frame = self.cap.get(cv2.CAP_PROP_POS_FRAMES)
+            total_frames = self.cap.get(cv2.CAP_PROP_FRAME_COUNT)
+            progress = current_frame / total_frames
+
+            # 根据进度计算透明度
+            if progress == 1:
+                self.alpha = 0.4
+            else:
+                self.alpha = 1.0 - (0.5 * progress)
+
+            # 更新透明度
             vid = event.widget.winfo_name()
             img = Image.open(f"cards/{vid}.jpeg")
             img.putalpha(int(self.alpha * 255))
-
             event.widget.img = ImageTk.PhotoImage(img)
             event.widget['image'] = event.widget.img
 
-            # 5s一个
-            self.alpha -= self.d_t
-            root.after(ms=100, func=lambda :self.destroy_card(event))
+            root.after(100, lambda: self.destroy_card(event))  # 每100ms更新一次
         else:
+            # 销毁卡片
             event.widget.destroy()
+            self.video_canvas.delete("all")
+            print('delete')
+            self.video_frame = None  # 释放当前帧的引用
+            if self.cap:
+                self.cap.release()
+                self.cap = None
+            self.video_canvas.delete("all")
             self.is_delete = False
             self.is_playvideo = False
 
     def video_update(self):
         if self.is_playvideo:
+            frame_start = time.time() # 记录开始时间
+
             ret, frame = self.cap.read()
             if ret:
-                frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                # 转PIT
-                self.video_frame = ImageTk.PhotoImage(image=Image.fromarray(frame))
-                # 画布显示
-                self.cid = self.video_canvas.create_image(800, 500, image=self.video_frame)
+                # 计算当前帧应该出现的时间
+                self.expected_frame_time += 1 / 30  # 30 FPS
 
-                root.after(10, self.video_update)
-        else:
+                frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                self.video_frame = ImageTk.PhotoImage(image=Image.fromarray(frame))
+                self.video_canvas.create_image(800, 500, image=self.video_frame)
+
+                # 计算下一帧的延迟
+                real_time = time.time() - self.video_start_time
+                delay = max(1, int((self.expected_frame_time - real_time) * 1000))
+                root.after(delay, self.video_update)
+        '''else:
+            print('delete')
+            self.video_frame = None  # 释放当前帧的引用
             if self.cap:
                 self.cap.release()
-            self.video_canvas.delete("all")
-            return 0
+                self.cap = None
+            self.video_canvas.delete("all")'''
 
     def play_audio(self, id):
-        # 在子线程中播放音频（避免阻塞主线程）
         threading.Thread(
             target=winsound.PlaySound,
             args=(f"sounds/{id}.wav", winsound.SND_FILENAME),
-            daemon=True  # 主线程结束时自动终止
+            daemon=True
         ).start()
+
 
 root = tk.Tk()
 root.geometry('1600x1000+50+25')
 root["bg"] = 'black'
-
 app = MainApp(root)
 root.mainloop()
