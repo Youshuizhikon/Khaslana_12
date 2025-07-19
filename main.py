@@ -11,6 +11,7 @@ class MainApp(tk.Frame):
     def __init__(self, master=None):
         super().__init__(master)
         self.master = master
+
         self.place_holders = []
         self.cards = []
         self.is_playvideo = False
@@ -18,13 +19,14 @@ class MainApp(tk.Frame):
         self.cid = 0
         self.cap = None
         self.alpha = 1.0  # 初始透明度
-        self.config(bg='black')
-        self.pack()
+
+        self.config(bg='black', highlightbackground='black', width=1600, height=1000)
+        self.place(x=0, y=0)
         self.create_widgets()
 
     def create_widgets(self):
         # 视频画布
-        self.video_canvas = tk.Canvas(self, width=1600, height=1000, bg="black")
+        self.video_canvas = tk.Canvas(self, width=1600, height=1000, bg="black", highlightbackground='black')
         self.video_canvas.place(x=0, y=0)
 
         # 加载卡片图片
@@ -160,7 +162,7 @@ class MainApp(tk.Frame):
 
 
 root = tk.Tk()
-root.geometry('1600x1000+50+25')
+root.geometry('1550x900+50+5')
 root["bg"] = 'black'
 app = MainApp(root)
 root.mainloop()
