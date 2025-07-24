@@ -19,6 +19,7 @@ class MainApp(tk.Frame):
         self.cid = 0
         self.cap = None
         self.alpha = 1.0  # 初始透明度
+        self.fire_seed = 11 # 已经收集的火种数
 
         self.config(bg='black', highlightbackground='black', width=1600, height=1000)
         self.place(x=0, y=0)
@@ -74,19 +75,8 @@ class MainApp(tk.Frame):
             vid = widget.winfo_name()
             self.cap = cv2.VideoCapture(f'videos/{vid}.mp4')
 
-            # 计算视频总时长（秒）
-            total_frames = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT))
-            fps = self.cap.get(cv2.CAP_PROP_FPS)  # 30 FPS
-            video_duration = total_frames / fps  # 视频总时长
-
-            # 计算透明度变化步长（从1.0降到0.5，匹配视频时长）
-            self.alpha = 1.0
-            steps = int(video_duration * 10)  # 每100ms执行一次
-            self.alpha_step = 0.5 / steps  # 每次减少的透明度
-
-            # 记录开始时间
-            self.video_start_time = time.time()
-            self.expected_frame_time = 0  # 期望的帧时间
+            # 预处理
+            self.video_preprocess()
             # 开始播放视频和音频
             self.video_update()
             self.play_audio(vid)
@@ -118,15 +108,27 @@ class MainApp(tk.Frame):
         else:
             # 销毁卡片
             event.widget.destroy()
+            self.fire_seed += 1
+
             self.video_canvas.delete("all")
             print('delete')
             self.video_frame = None  # 释放当前帧的引用
             if self.cap:
                 self.cap.release()
                 self.cap = None
-            self.video_canvas.delete("all")
             self.is_delete = False
             self.is_playvideo = False
+
+            # 最后的救世主
+            if self.fire_seed == 12:
+                self.is_playvideo = True
+                self.cap = cv2.VideoCapture('me13/13.mp4')
+                # 预处理
+                self.video_preprocess()
+
+                self.video_update()
+                self.play_audio(12)
+
 
     def video_update(self):
         if self.is_playvideo:
@@ -145,24 +147,44 @@ class MainApp(tk.Frame):
                 real_time = time.time() - self.video_start_time
                 delay = max(1, int((self.expected_frame_time - real_time) * 1000))
                 root.after(delay, self.video_update)
-        '''else:
-            print('delete')
-            self.video_frame = None  # 释放当前帧的引用
-            if self.cap:
-                self.cap.release()
-                self.cap = None
-            self.video_canvas.delete("all")'''
+        else:
+            if self.fire_seed == 12:
+                self.video_frame = None  # 释放当前帧的引用
+                if self.cap:
+                    self.cap.release()
+                    self.cap = None
+                self.is_delete = False
+                self.is_playvideo = False
+
 
     def play_audio(self, id):
+        if id == 12:
+            wav_file = 'me13/13.WAV'
+        else:
+            wav_file = f"sounds/{id}.wav"
         threading.Thread(
             target=winsound.PlaySound,
-            args=(f"sounds/{id}.wav", winsound.SND_FILENAME),
+            args=(wav_file, winsound.SND_FILENAME),
             daemon=True
         ).start()
 
+    def video_preprocess(self):
+        # 计算视频总时长（秒）
+        total_frames = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        fps = self.cap.get(cv2.CAP_PROP_FPS)  # 30 FPS
+        video_duration = total_frames / fps  # 视频总时长
+
+        # 计算透明度变化步长（从1.0降到0.5，匹配视频时长）
+        self.alpha = 1.0
+        steps = int(video_duration * 10)  # 每100ms执行一次
+        self.alpha_step = 0.5 / steps  # 每次减少的透明度
+
+        # 记录开始时间
+        self.video_start_time = time.time()
+        self.expected_frame_time = 0  # 期望的帧时间
 
 root = tk.Tk()
-root.geometry('1550x900+50+5')
+root.geometry('1550x900+65+25')
 root["bg"] = 'black'
 app = MainApp(root)
 root.mainloop()
