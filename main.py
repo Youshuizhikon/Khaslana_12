@@ -19,7 +19,7 @@ class MainApp(tk.Frame):
         self.cid = 0
         self.cap = None
         self.alpha = 1.0  # 初始透明度
-        self.fire_seed = 11 # 已经收集的火种数
+        self.fire_seed = 4 # 已经收集的火种数
 
         self.config(bg='black', highlightbackground='black', width=1600, height=1000)
         self.place(x=0, y=0)
@@ -44,7 +44,7 @@ class MainApp(tk.Frame):
             if column == 6:
                 row += 1
                 column = 0
-            card.grid(row=row, column=column, padx=25, pady=50)
+            card.place(x=100+column*230, y=50+row*410)
             column += 1
 
         # 绑定点击事件
@@ -59,13 +59,6 @@ class MainApp(tk.Frame):
             height = widget.winfo_height()
             mx = 800 - width // 2
             my = 500 - height // 2
-
-            # 保存原始位置并创建占位符
-            info = widget.grid_info()
-            place_holder = tk.Frame(self, width=width, height=height, bg='black')
-            place_holder.grid(row=info['row'], column=info['column'], padx=25, pady=50)
-            self.place_holders.append(place_holder)
-            place_holder.grid_forget()
 
             # 移动卡片到中心
             widget.place(x=mx, y=my)
