@@ -197,6 +197,7 @@ class MainApp(tk.Frame):
         self.expected_frame_time = 0  # 期望的帧时间
 
 root = tk.Tk()
+root.title('Khaslana_12')
 root.geometry('1550x900+65+25')
 root["bg"] = 'black'
 app = MainApp(root)
