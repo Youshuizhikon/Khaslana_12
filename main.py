@@ -14,6 +14,8 @@ class MainApp(tk.Frame):
 
         self.place_holders = []
         self.cards = []
+        self.unplayed_cards = []
+        self.inscreen_cards = []
         self.is_playvideo = False
         self.is_delete = False
         self.cid = 0
@@ -37,6 +39,7 @@ class MainApp(tk.Frame):
             self.images.append(ImageTk.PhotoImage(pit_image))
             card = tk.Label(self, image=self.images[i], bg='black', name=str(i))
             self.cards.append(card)
+        self.inscreen_cards = self.cards.copy()
 
         # 卡片布局
         row, column = 0, 0
@@ -64,15 +67,27 @@ class MainApp(tk.Frame):
             widget.place(x=mx, y=my)
             widget.lift()
 
+            # 获取组件的id
+            cid = widget.winfo_name()
+
+            # 对不同情况的card对象做处理
+            self.cards.pop(int(cid))
+            self.inscreen_cards.remove(widget)
+
+            self.unplayed_cards = self.inscreen_cards.copy()
+            self.cards.insert(int(cid), widget)
+            # 隐藏不在播放的card
+            for card in self.unplayed_cards:
+                card.place_forget()
+
             # 加载视频
-            vid = widget.winfo_name()
-            self.cap = cv2.VideoCapture(f'videos/{vid}.mp4')
+            self.cap = cv2.VideoCapture(f'videos/{cid}.mp4')
 
             # 预处理
             self.video_preprocess()
             # 开始播放视频和音频
             self.video_update()
-            self.play_audio(vid)
+            self.play_audio(cid)
 
             # 开始透明度变化
             self.destroy_card(event)
@@ -111,6 +126,11 @@ class MainApp(tk.Frame):
                 self.cap = None
             self.is_delete = False
             self.is_playvideo = False
+
+            # 恢复隐藏的卡片
+            for unpcard in self.unplayed_cards:
+                unpcard.place(x=unpcard.winfo_x(), y=unpcard.winfo_y())
+            self.unplayed_cards = []
 
             # 最后的救世主
             if self.fire_seed == 12:
