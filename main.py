@@ -1,4 +1,4 @@
-import cv2
+from cv2 import VideoCapture, CAP_PROP_POS_FRAMES, CAP_PROP_FRAME_COUNT, cvtColor, COLOR_BGR2RGB, CAP_PROP_FPS
 
 from PIL import Image, ImageTk
 import tkinter as tk
@@ -6,6 +6,15 @@ import winsound
 import threading
 import time
 
+# 编译准备
+import sys, os
+def get_path(relative_path):
+    try:
+        base_path = sys._MEIPASS  # pyinstaller打包后的路径
+    except AttributeError:
+        base_path = os.path.abspath(".")  # 当前工作目录的路径
+
+    return os.path.normpath(os.path.join(base_path, relative_path))  # 返回实际路径
 
 class MainApp(tk.Frame):
     def __init__(self, master=None):
@@ -35,7 +44,7 @@ class MainApp(tk.Frame):
         # 加载卡片图片
         self.images = []
         for i in range(12):
-            pit_image = Image.open(f'cards/{i}.jpeg')
+            pit_image = Image.open(get_path(f'cards/{i}.jpeg'))
             self.images.append(ImageTk.PhotoImage(pit_image))
             card = tk.Label(self, image=self.images[i], bg='black', name=str(i))
             self.cards.append(card)
@@ -81,7 +90,7 @@ class MainApp(tk.Frame):
                 card.place_forget()
 
             # 加载视频
-            self.cap = cv2.VideoCapture(f'videos/{cid}.mp4')
+            self.cap = VideoCapture(get_path(f'videos/{cid}.mp4'))
 
             # 预处理
             self.video_preprocess()
@@ -95,8 +104,8 @@ class MainApp(tk.Frame):
     def destroy_card(self, event):
         if self.alpha >= 0.50:
             # 获取当前视频播放进度
-            current_frame = self.cap.get(cv2.CAP_PROP_POS_FRAMES)
-            total_frames = self.cap.get(cv2.CAP_PROP_FRAME_COUNT)
+            current_frame = self.cap.get(CAP_PROP_POS_FRAMES)
+            total_frames = self.cap.get(CAP_PROP_FRAME_COUNT)
             progress = current_frame / total_frames
 
             # 根据进度计算透明度
@@ -107,7 +116,7 @@ class MainApp(tk.Frame):
 
             # 更新透明度
             vid = event.widget.winfo_name()
-            img = Image.open(f"cards/{vid}.jpeg")
+            img = Image.open(get_path(f"cards/{vid}.jpeg"))
             img.putalpha(int(self.alpha * 255))
             event.widget.img = ImageTk.PhotoImage(img)
             event.widget['image'] = event.widget.img
@@ -135,7 +144,7 @@ class MainApp(tk.Frame):
             # 最后的救世主
             if self.fire_seed == 12:
                 self.is_playvideo = True
-                self.cap = cv2.VideoCapture('me13/13.mp4')
+                self.cap = VideoCapture(get_path('me13/13.mp4'))
                 # 预处理
                 self.video_preprocess()
 
@@ -152,7 +161,7 @@ class MainApp(tk.Frame):
                 # 计算当前帧应该出现的时间
                 self.expected_frame_time += 1 / 30  # 30 FPS
 
-                frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                frame = cvtColor(frame, COLOR_BGR2RGB)
                 self.video_frame = ImageTk.PhotoImage(image=Image.fromarray(frame))
                 self.video_canvas.create_image(800, 500, image=self.video_frame)
 
@@ -177,14 +186,14 @@ class MainApp(tk.Frame):
             wav_file = f"sounds/{id}.wav"
         threading.Thread(
             target=winsound.PlaySound,
-            args=(wav_file, winsound.SND_FILENAME),
+            args=(get_path(wav_file), winsound.SND_FILENAME),
             daemon=True
         ).start()
 
     def video_preprocess(self):
         # 计算视频总时长（秒）
-        total_frames = int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        fps = self.cap.get(cv2.CAP_PROP_FPS)  # 30 FPS
+        total_frames = int(self.cap.get(CAP_PROP_FRAME_COUNT))
+        fps = self.cap.get(CAP_PROP_FPS)  # 30 FPS
         video_duration = total_frames / fps  # 视频总时长
 
         # 计算透明度变化步长（从1.0降到0.5，匹配视频时长）
